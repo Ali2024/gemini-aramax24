@@ -1,1 +1,45 @@
 
+name: Automated Multi-AI Content Factory
+
+on:
+  schedule:
+    - cron: "30 4 * * *" # هر روز صبح ساعت ۸:۰۰ به وقت ایران (۴:۳۰ صبح به وقت گرینویچ)
+  workflow_dispatch: # امکان اجرای دستی سیستم در هر لحظه با کلیک روی یک دکمه
+
+jobs:
+  run-content-pipeline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # الزامی برای اینکه گیت‌هاب بتواند فایل processed.txt را ویرایش و ذخیره کند
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install Network Libraries
+        run: pip install requests
+
+      - name: Execute Factory Core
+        env:
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          PPLX_API_KEY: ${{ secrets.PPLX_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }} # کلید جدید جمنینای اضافه شده به متغیرها
+          GS_CSV_URL: ${{ secrets.GS_CSV_URL }}
+          WP_SITEMAP_URL: ${{ secrets.WP_SITEMAP_URL }}
+        run: python auto_bot.py
+
+      - name: Commit & Save State changes
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Content Action Bot"
+          git add processed.txt
+          git commit -m "Automated: Update processed.txt state [skip ci]" || exit 0
+          git push
